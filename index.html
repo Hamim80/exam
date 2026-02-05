@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Exam</title>
+    <style>
+        :root { --primary: #2c3e50; --secondary: #3498db; --success: #27ae60; --danger: #e74c3c; --bg: #f4f7f9; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); margin: 0; padding: 20px; }
+        .container { max-width: 850px; margin: auto; background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        
+        /* হেডার আর রেজাল্ট বক্স স্টিকি করার ম্যাজিক */
+        .header { position: sticky; top: 0; background: white; padding: 15px; border-bottom: 4px solid var(--secondary); display: flex; justify-content: space-between; align-items: center; z-index: 1000; margin-bottom: 20px; }
+        
+        #result-box { 
+            display: none; 
+            text-align: center; 
+            padding: 20px; 
+            background: #f0fff4; 
+            border: 3px solid var(--success); 
+            border-radius: 15px; 
+            margin-bottom: 30px; 
+            position: sticky; 
+            top: 75px; /* হেডারের ঠিক নিচে আটকে থাকবে */
+            z-index: 999; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        #timer { font-size: 1.5rem; font-weight: bold; color: var(--danger); background: #fff1f1; padding: 8px 20px; border-radius: 10px; border: 1px solid var(--danger); }
+        .question-card { margin-bottom: 25px; padding: 20px; border: 1px solid #e1e8ed; border-radius: 12px; background: #fff; position: relative; }
+        .q-text { font-size: 1.1rem; font-weight: 600; margin-bottom: 12px; color: #2c3e50; }
+        .option { margin: 8px 0; border: 1px solid #dfe6e9; border-radius: 8px; transition: 0.3s; display: flex; align-items: center; }
+        label { display: block; padding: 12px; cursor: pointer; width: 100%; }
+        input[type="radio"] { margin-right: 12px; transform: scale(1.2); }
+        
+        .correct-opt { background: #d4edda !important; border-color: #28a745 !important; font-weight: bold; }
+        .wrong-opt { background: #f8d7da !important; border-color: #dc3545 !important; }
+        .status-icon { margin-left: auto; margin-right: 15px; font-weight: bold; }
+        
+        .submit-btn { width: 100%; padding: 18px; background: var(--primary); color: white; border: none; border-radius: 10px; font-size: 1.3rem; cursor: pointer; font-weight: bold; }
+        .submit-btn:disabled { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h2 style="margin:0;">Taratari de </h2>
+        <div id="timer">৩০:০০</div>
+    </div>
+
+    <div id="result-box">
+        <h2 style="margin:0 0 10px 0; color:var(--success);">পরীক্ষা শেষ!</h2>
+        <div id="score-details" style="font-size: 1.3rem; font-weight: bold; color: var(--primary); margin-bottom: 10px;"></div>
+        <button onclick="location.reload()" style="background:var(--secondary); color:white; border:none; padding:8px 15px; border-radius:5px; cursor:pointer;">আবার পরীক্ষা দিন</button>
+    </div>
+
+    <form id="quizForm">
+        <div id="questions-container"></div>
+        <button type="button" id="main-submit" class="submit-btn" onclick="submitQuiz()">ফলাফল দেখুন</button>
+    </form>
+</div>
+
+<script>
+    const questions = [
+        { q: "১. কেপলার এর গ্রহ সম্পর্কীয় সূত্র নয় কোনটি?", options: ["উপবৃত্ত সূত্র", "ক্ষেত্রফল সূত্র", "ব্যাসার্ধের সূত্র", "সময়ের সূত্র"], ans: 2 },
+        { q: "২. অভিকর্ষজ ত্বরণ নির্ণয়ের সঠিক রাশিমালা কোনটি?", options: ["g = GMm/r²", "g = R²/GM", "g = GM/r²", "g = GM/R²m"], ans: 2 },
+        { q: "৩. পৃথিবীর ব্যাসার্ধের মান ১/৪ গুণ হলে g এর মান কত হবে?", options: ["16/g", "4g", "8g", "16g"], ans: 3 },
+        { q: "৪. মহাকর্ষীয় ধ্রুবকের মাত্রা নিচের কোনটি?", options: ["[ML²T⁻³]", "[ML⁻¹T⁻²]", "[M⁻¹L³T²]", "[M⁻¹L³T⁻²]"], ans: 3 },
+        { q: "৫. পৃথিবীর অভিকর্ষজ ত্বরণ কোনটির উপর নির্ভরশীল?", options: ["বার্ষিক গতি", "আহ্নিক গতি", "উচ্চতা", "b+c উভয়ই"], ans: 3 },
+        { q: "৬. ভূ-পৃষ্ঠে ওজন 567N হলে চাঁদে কতটুকু হারাবে?", options: ["390N", "420N", "455N", "670N"], ans: 2 },
+        { q: "৭. সূর্য থেকে দূরত্ব বাড়লে বছরের দৈর্ঘ্য-", options: ["বাড়বে", "কমবে", "একই থাকবে", "শূন্য হবে"], ans: 0 },
+        { q: "৮. মুক্তিবেগের মান পৃথিবীর তুলনায় ৩ গুণ ব্যাসার্ধের গ্রহে কত হবে?", options: ["√2", "2√2", "3√2", "8√2"], ans: 2 },
+        { q: "৯. মহাকর্ষ সূত্র আবিষ্কার করেন কে?", options: ["আইনস্টাইন", "নিউটন", "কেপলার", "গ্যালিলিও"], ans: 1 },
+        { q: "১০. অসীম দূরত্বে মহাকর্ষীয় তীব্রতা কত?", options: ["অসীম", "সসীম", "শূন্য", "নির্দিষ্ট"], ans: 2 },
+        { q: "১১. পৃথিবী পৃষ্ঠ হতে R উচ্চতায় g এর মান ভূ-পৃষ্ঠের কত গুণ?", options: ["1/2", "1/4", "1/9", "4"], ans: 1 },
+        { q: "১২. ভূ-পৃষ্ঠ হতে কত গভীরে g এর মান ১/৩ গুণ হবে?", options: ["2.6x10⁶m", "3.2x10⁶m", "3.8x10⁶m", "4.2x10⁶m"], ans: 3 },
+        { q: "১৩. মহাকর্ষীয় ক্ষেত্র প্রাবল্যের মাত্রা কোনটি?", options: ["[LT⁻²]", "[MLT⁻²]", "[ML²T⁻²]", "[M⁰L⁰T⁻²]"], ans: 0 },
+        { q: "১৪. ভূ-স্থির উপগ্রহের পর্যায়কাল কত?", options: ["২৪ ঘণ্টা", "১২ ঘণ্টা", "১ মাস", "১২ মাস"], ans: 0 },
+        { q: "১৫. ৩ গুণ ঘনত্বের গ্রহে g এর মান কত?", options: ["9.8", "19.6", "29.4", "4.9"], ans: 2 },
+        { q: "১৬. ২০ মি.গ্রা. ভরের বস্তু কেন্দ্রে কত বল অনুভব করবে?", options: ["196N", "1.96x10⁻⁴N", "0N", "1960N"], ans: 2 },
+        { q: "১৭. পৃথিবীর ভর ৪ গুণ ও ব্যাসার্ধ √২ গুণ হলে g কত?", options: ["9.8", "19.6", "20", "22.5"], ans: 2 },
+        { q: "১৮. ৬৬ কেজি ব্যক্তি ১.২ ত্বরণে উপরে উঠলে আপাত ওজন কত?", options: ["600N", "628N", "726N", "882N"], ans: 2 },
+        { q: "১৯. g এর সর্বাধিক মান পাওয়া যায় কোথায়?", options: ["মেরু", "বিষুব", "কেন্দ্রে", "পাহাড়"], ans: 0 },
+        { q: "২০. মহাকর্ষ বলের বাহক কণা কোনটি?", options: ["বোসন", "মেসন", "গ্র্যাভিটন", "ফোটন"], ans: 2 },
+        { q: "২১. মুক্তিবেগের রাশিমালা কোনটি?", options: ["√(GM/R)", "√(2GM/R)", "GM/R²", "√(2g/R)"], ans: 1 },
+        { q: "২২. কেপলারের ৩য় সূত্র কোনটি?", options: ["T²∝R³", "T∝R³", "T²∝R", "T∝R²"], ans: 0 },
+        { q: "২৩. মুক্তিবেগ বস্তুর ভরের ওপর কীভাবে নির্ভর করে?", options: ["সমানুপাতিক", "ব্যস্তানুপাতিক", "নির্ভর করে না", "বর্গের সমানুপাতিক"], ans: 2 },
+        { q: "২৪. পৃথিবীর মুক্তিবেগ কত?", options: ["11.2 km/s", "7.9 km/s", "11.2 m/s", "9.8 km/s"], ans: 0 },
+        { q: "২৫. উচ্চতা বাড়লে g এর মান-", options: ["বাড়ে", "কমে", "একই থাকে", "শূন্য হয়"], ans: 1 },
+        { q: "২৬. পৃথিবীর কেন্দ্রে g এর মান কত?", options: ["৯.৮", "০", "৯.৭৮", "অসীম"], ans: 1 },
+        { q: "২৭. G এর মান সর্বপ্রথম কে নির্ণয় করেন?", options: ["নিউটন", "ক্যাভেন্ডিশ", "গ্যালিলিও", "বোর"], ans: 1 },
+        { q: "২৮. মেরু অঞ্চলে g এর মান কত?", options: ["9.78", "9.80", "9.83", "0"], ans: 2 },
+        { q: "২৯. G এর একক কোনটি?", options: ["Nm/kg", "Nm²/kg²", "N/kg²", "J/kg"], ans: 1 },
+        { q: "৩০. ভূ-স্থির উপগ্রহের উচ্চতা কত?", options: ["৩৬০০০ কিমি", "৩২০০ কিমি", "৬৪০০ কিমি", "১২০০০ কিমি"], ans: 0 },
+        { q: "৩১. ২০ কেজি ভরের বস্তু ২০ মি. দূরে থাকলে আকর্ষণ বল কত?", options: ["6.67x10⁻¹³", "6.67x10⁻¹¹", "0", "1"], ans: 0 },
+        { q: "৩২. বিভবের একক কোনটি?", options: ["J/kg", "Nm", "J", "Watt"], ans: 0 },
+        { q: "৩৩. পৃথিবীর ব্যাসার্ধের সমান উচ্চতায় g এর মান কত?", options: ["2.45", "4.9", "9.8", "1.2"], ans: 0 },
+        { q: "৩৪. গ্রহের ক্ষেত্রফল সূত্র কোনটি মেনে চলে?", options: ["কৌণিক ভরবেগ", "রৈখিক ভরবেগ", "শক্তি", "ভর"], ans: 0 },
+        { q: "৩৫. উপগ্রহের বেগ কিসের ওপর নির্ভর করে না?", options: ["উপগ্রহের ভর", "পৃথিবীর ভর", "দূরত্ব", "ব্যাসার্ধ"], ans: 0 },
+        { q: "৩৬. পৃথিবীর আহ্নিক গতির জন্য g এর মান কোথায় সবচেয়ে কম?", options: ["মেরু", "বিষুব", "কেন্দ্রে", "সব জায়গায় সমান"], ans: 1 },
+        { q: "৩৭. মহাকর্ষীয় প্রাবল্য দূরত্বের সাথে কীভাবে পরিবর্তিত হয়?", options: ["1/r²", "1/r", "r²", "r"], ans: 0 },
+        { q: "৩৮. ৩x১০⁶ মি. গভীরে g এর মান কত?", options: ["4.9", "3.2", "9.8", "0"], ans: 0 },
+        { q: "৩৯. চাঁদে ১৮ মি. লাফানো সম্ভব হলে পৃথিবীতে কত?", options: ["3m", "108m", "36m", "1m"], ans: 0 },
+        { q: "৪০. মুক্তিবেগের মান সবচেয়ে বেশি কোন গ্রহে?", options: ["বৃহস্পতি", "পৃথিবী", "মঙ্গল", "বুধ"], ans: 0 }
+    ];
+
+    let timeLeft = 30 * 60;
+    const timerDisplay = document.getElementById('timer');
+    const container = document.getElementById('questions-container');
+
+    const countdown = setInterval(() => {
+        let min = Math.floor(timeLeft / 60);
+        let sec = timeLeft % 60;
+        timerDisplay.innerHTML = `${min}:${sec < 10 ? '0' : ''}${sec}`;
+        if (timeLeft <= 0) { clearInterval(countdown); submitQuiz(); }
+        timeLeft--;
+    }, 1000);
+
+    questions.forEach((item, index) => {
+        container.innerHTML += `
+            <div class="question-card" id="q-card-${index}">
+                <div class="q-text">${item.q}</div>
+                <div class="options-list">
+                    ${item.options.map((opt, i) => `
+                        <div class="option" id="opt-${index}-${i}">
+                            <label><input type="radio" name="q${index}" value="${i}"> ${opt}</label>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>`;
+    });
+
+    function submitQuiz() {
+        clearInterval(countdown);
+        let score = 0, correct = 0, wrong = 0;
+        
+        document.getElementById('main-submit').disabled = true;
+        document.getElementById('timer').style.display = 'none';
+
+        questions.forEach((item, index) => {
+            const sel = document.querySelector(`input[name="q${index}"]:checked`);
+            const correctOptDiv = document.getElementById(`opt-${index}-${item.ans}`);
+            const radios = document.getElementsByName(`q${index}`);
+            radios.forEach(r => r.disabled = true);
+
+            if (sel) {
+                const selectedVal = parseInt(sel.value);
+                const selectedOptDiv = document.getElementById(`opt-${index}-${selectedVal}`);
+                if (selectedVal === item.ans) {
+                    score += 1; correct++;
+                    selectedOptDiv.classList.add('correct-opt');
+                    selectedOptDiv.innerHTML += `<span class="status-icon">✔</span>`;
+                } else {
+                    score -= 0.25; wrong++;
+                    selectedOptDiv.classList.add('wrong-opt');
+                    selectedOptDiv.innerHTML += `<span class="status-icon">✘</span>`;
+                    correctOptDiv.classList.add('correct-opt');
+                }
+            } else {
+                correctOptDiv.classList.add('correct-opt');
+                correctOptDiv.innerHTML += `<span class="status-icon" style="color:orange">!</span>`;
+            }
+        });
+
+        document.getElementById('result-box').style.display = 'block';
+        document.getElementById('score-details').innerHTML = `স্কোর: ${score.toFixed(2)} | সঠিক: ${correct} | ভুল: ${wrong}`;
+        window.scrollTo({top: 0, behavior: 'smooth'});
+    }
+</script>
+</body>
+</html>
